@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数字华容道</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .status-panel {
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+            color: #666;
+        }
+
+        /* 棋盘样式 */
+        .puzzle-container {
+            width: 340px;
+            height: 340px;
+            background-color: #bbada0;
+            border-radius: 10px;
+            padding: 10px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            grid-gap: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            box-sizing: border-box;
+        }
+
+        /* 数字方块样式 */
+        .tile {
+            background-color: #eee4da;
+            color: #776e65;
+            font-size: 2rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.1s, transform 0.1s;
+        }
+
+        .tile:active {
+            transform: scale(0.95);
+        }
+
+        /* 空白方块样式 */
+        .tile.empty {
+            background-color: rgba(238, 228, 218, 0.35);
+            cursor: default;
+        }
+
+        /* 按钮样式 */
+        .btn {
+            margin-top: 20px;
+            padding: 10px 20px;
+            font-size: 1rem;
+            background-color: #8f7a66;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        .btn:hover {
+            background-color: #7f6a56;
+        }
+
+        /* 获胜提示 */
+        .win-message {
+            display: none;
+            color: #4caf50;
+            font-weight: bold;
+            font-size: 1.5rem;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>数字华容道</h1>
+    
+    <div class="status-panel">
+        步数: <span id="move-count">0</span>
+    </div>
+
+    <div class="puzzle-container" id="puzzle-board">
+        </div>
+
+    <div class="win-message" id="win-text">恭喜你，挑战成功！🎉</div>
+
+    <button class="btn" onclick="initGame()">重新洗牌</button>
+
+    <script>
+        const board = document.getElementById('puzzle-board');
+        const moveCountDisplay = document.getElementById('move-count');
+        const winText = document.getElementById('win-text');
+        
+        let tiles = [];
+        let moves = 0;
+        let gameActive = true;
+
+        // 初始化游戏
+        function initGame() {
+            moves = 0;
+            gameActive = true;
+            moveCountDisplay.textContent = moves;
+            winText.style.display = 'none';
+            
+            // 生成 1-15 的数字和 0（代表空白格）
+            tiles = Array.from({length: 15}, (_, i) => i + 1);
+            tiles.push(0); 
+
+            // 洗牌并确保生成的局是有解的
+            do {
+                shuffle(tiles);
+            } while (!isSolvable(tiles) || isSolved(tiles));
+
+            renderBoard();
+        }
+
+        // 洗牌算法 (Fisher-Yates)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // 判断生成的数字华容道是否有解
+        function isSolvable(arr) {
+            let inversions = 0;
+            let emptyRow = 0;
+            
+            for (let i = 0; i < arr.length; i++) {
+                if (arr[i] === 0) {
+                    emptyRow = Math.floor(i / 4) + 1; // 空白格所在行（从上往下1-4）
+                    continue;
+                }
+                for (let j = i + 1; j < arr.length; j++) {
+                    if (arr[j] !== 0 && arr[i] > arr[j]) {
+                        inversions++;
+                    }
+                }
+            }
+            // 4x4 棋盘有解条件：
+            // 如果从底部数起，空白格在奇数行，逆序数必须为偶数；在偶数行，逆序数必须为奇数。
+            // 转换为从上往下数：(4 - emptyRow) 的奇偶性与逆序数奇偶性相同。
+            return (4 - emptyRow) % 2 === inversions % 2;
+        }
+
+        // 渲染棋盘
+        function renderBoard() {
+            board.innerHTML = '';
+            tiles.forEach((value, index) => {
+                const tileElement = document.createElement('div');
+                tileElement.classList.add('tile');
+                
+                if (value === 0) {
+                    tileElement.classList.add('empty');
+                } else {
+                    tileElement.textContent = value;
+                    // 添加点击事件
+                    tileElement.addEventListener('click', () => moveTile(index));
+                }
+                
+                board.appendChild(tileElement);
+            });
+        }
+
+        // 移动方块
+        function moveTile(index) {
+            if (!gameActive) return;
+
+            const emptyIndex = tiles.indexOf(0);
+            
+            // 计算行列坐标 (0-3)
+            const tileRow = Math.floor(index / 4);
+            const tileCol = index % 4;
+            const emptyRow = Math.floor(emptyIndex / 4);
+            const emptyCol = emptyIndex % 4;
+
+            // 判断是否与空白格相邻 (同行相邻列，或同列相邻行)
+            const isAdjacent = (Math.abs(tileRow - emptyRow) + Math.abs(tileCol - emptyCol)) === 1;
+
+            if (isAdjacent) {
+                // 交换位置
+                [tiles[index], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[index]];
+                moves++;
+                moveCountDisplay.textContent = moves;
+                
+                renderBoard();
+                checkWin();
+            }
+        }
+
+        // 检查是否拼好
+        function isSolved(arr) {
+            for (let i = 0; i < 15; i++) {
+                if (arr[i] !== i + 1) return false;
+            }
+            return arr[15] === 0;
+        }
+
+        function checkWin() {
+            if (isSolved(tiles)) {
+                gameActive = false;
+                winText.style.display = 'block';
+            }
+        }
+
+        // 页面加载时自动开始游戏
+        initGame();
+    </script>
+</body>
+</html>
